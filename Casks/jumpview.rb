@@ -1,6 +1,6 @@
 cask "jumpview" do
   version "1.0.3"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "49953cee844b9a534d4498f653b7679f71b46708b9eb3c8ea9a167d97001df19"
 
   url "https://loshadki.app/jumpview/releases/JumpView-#{version}.app.zip"
   name "JumpView"

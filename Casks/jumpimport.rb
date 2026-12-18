@@ -1,6 +1,6 @@
 cask "jumpimport" do
   version "1.3.0"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "dda16fcaea7b11220285d672da235fb14946741f388c7e1e584c7e25a5c08e80"
 
   url "https://loshadki.app/jumpimport/releases/JumpImport-#{version}.app.zip"
   name "JumpImport"
