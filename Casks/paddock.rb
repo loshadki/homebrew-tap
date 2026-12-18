@@ -1,6 +1,6 @@
 cask "paddock" do
-  version "1.2"
-  sha256 "2b2f5efdc85d13cdfa6392a7f90aeab863c550f0e6c0301bf9ae1df4142d9b7b"
+  version "1.3"
+  sha256 "9b8c94d23c7c25985353d9e277ae0c2a92dbd4d657e4daf88d8113116b6dfddb"
 
   url "https://loshadki.app/paddock/releases/Paddock-#{version}.app.zip"
   name "Paddock"
