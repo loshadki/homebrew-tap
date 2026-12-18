@@ -1,0 +1,80 @@
+# Every change to a cask (the release GitHub App's commits included) is tested on macOS the way
+# Homebrew tests its own: style and audit for the whole tap, then for each changed cask a download
+# (checksum), audit with Gatekeeper's check, install and uninstall. A daily run fails if any cask
+# is behind its app's appcast, which a release that couldn't update its cask leaves behind.
+name: brew test-bot
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  test-bot:
+    runs-on: macos-26
+    permissions:
+      contents: read
+    steps:
+      - name: Set up Homebrew
+        id: set-up-homebrew
+        uses: Homebrew/actions/setup-homebrew@0b16b605ebbe8881267b416ec353d8c56db035f2 # 2026.12.16.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: brew test-bot --only-cleanup-before
+
+      - run: brew test-bot --only-setup
+
+      - run: brew test-bot --only-tap-syntax
+
+      # The casks a push or pull request changed; every cask when run by hand.
+      - name: Casks to test
+        id: casks
+        if: github.event_name != 'schedule'
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TAP: ${{ steps.set-up-homebrew.outputs.repository-path }}
+        run: |
+          cd "$TAP"
+          case "$EVENT" in
+            push) base="$BEFORE" ;;
+            pull_request) base="$BASE" ;;
+            *) base="" ;;
+          esac
+          if [[ -n "$base" && "$base" != 0000000000000000000000000000000000000000 ]] && git cat-file -e "$base^{commit}"; then
+            files="$(git diff --name-only --diff-filter=AM "$base" HEAD -- 'Casks/*.rb')"
+          else
+            files="$(git ls-files 'Casks/*.rb')"
+          fi
+          casks="$(sed -n 's|^Casks/\(.*\)\.rb$|loshadki/tap/\1|p' <<<"$files" | paste -sd, -)"
+          echo "casks=$casks" >>"$GITHUB_OUTPUT"
+
+      - name: Test casks
+        if: github.event_name != 'schedule' && steps.casks.outputs.casks != ''
+        env:
+          CASKS: ${{ steps.casks.outputs.casks }}
+        run: brew test-bot --only-casks --testing-casks="$CASKS"
+
+      - name: Casks behind their appcasts
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          # It fails on an error too; the report below says which cask.
+          brew livecheck --tap loshadki/tap --json >livecheck.json || true
+          jq -r '.[] | select(.status == "error" or .version.outdated or .version.newer_than_upstream)
+            | "\(.cask): \(.version.current // "?") here, \(.version.latest // "?") in the appcast \(.messages // [] | join(" "))"' livecheck.json >behind.txt
+          if [[ -s behind.txt ]]; then
+            cat behind.txt
+            echo "::error::Casks behind their appcasts; make releases-sync-casks in loshadki-aws brings them up."
+            exit 1
+          fi
