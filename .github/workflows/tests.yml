@@ -1,8 +1,9 @@
-# Every change to a cask (the release GitHub App's commits included) is tested on macOS the way
-# Homebrew tests its own: style and audit for the whole tap, then for each changed cask a download
-# (checksum), audit with Gatekeeper's check, install and uninstall. Run by hand,
-# it tests every cask and fails if any is behind its app's appcast, which a release that couldn't
-# update its cask leaves behind.
+# Every change to a cask (the release GitHub App's commits included) is tested the way Homebrew
+# tests its own: style and audit for the whole tap, then for each changed cask a download
+# (checksum), audit with Gatekeeper's check, install and uninstall. Only the second part needs
+# macOS, whose runners GitHub is often short of, so the first runs on Ubuntu and a change to no
+# cask never waits for a Mac. Run by hand, it tests every cask and fails if any is behind its
+# app's appcast, which a release that couldn't update its cask leaves behind.
 name: brew test-bot
 
 on:
@@ -18,10 +19,12 @@ defaults:
     shell: bash -xeuo pipefail {0}
 
 jobs:
-  test-bot:
-    runs-on: macos-26
+  style:
+    runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      casks: ${{ steps.casks.outputs.casks }}
     steps:
       - name: Set up Homebrew
         id: set-up-homebrew
@@ -29,11 +32,10 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - run: brew test-bot --only-cleanup-before
-
-      - run: brew test-bot --only-setup
-
       - run: brew test-bot --only-tap-syntax
+
+      # On Linux test-bot's own audit skips every cask that depends on macOS (all of ours) and passes.
+      - run: brew audit --except=installed --tap=loshadki/tap --os=macos --arch=all
 
       # The casks a push or pull request changed; every cask when run by hand.
       - name: Casks to test
@@ -58,10 +60,25 @@ jobs:
           casks="$(sed -n 's|^Casks/\(.*\)\.rb$|loshadki/tap/\1|p' <<<"$files" | paste -sd, -)"
           echo "casks=$casks" >>"$GITHUB_OUTPUT"
 
+  casks:
+    needs: style
+    if: needs.style.outputs.casks != ''
+    runs-on: macos-26
+    permissions:
+      contents: read
+    steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@0b16b605ebbe8881267b416ec353d8c56db035f2 # 2026.12.16.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: brew test-bot --only-cleanup-before
+
+      - run: brew test-bot --only-setup
+
       - name: Test casks
-        if: steps.casks.outputs.casks != ''
         env:
-          CASKS: ${{ steps.casks.outputs.casks }}
+          CASKS: ${{ needs.style.outputs.casks }}
         run: brew test-bot --only-casks --testing-casks="$CASKS"
 
       - name: Casks behind their appcasts

@@ -54,8 +54,8 @@ everyone, the `loshadki-releases` GitHub App commits its version, checksum, mini
 architecture here. Beta releases don't change the casks. Everything else in a cask (the
 description, what `zap` removes) is edited by hand.
 
-Every change is checked on macOS by `brew test-bot`: style, audit (including Gatekeeper), install
-and uninstall.
+Every change is checked by `brew test-bot`: style and audit of the whole tap, then on macOS each
+changed cask's download, Gatekeeper check, install and uninstall.
 
 ## Problems
 
