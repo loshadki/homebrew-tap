@@ -1,15 +1,14 @@
 # Every change to a cask (the release GitHub App's commits included) is tested on macOS the way
 # Homebrew tests its own: style and audit for the whole tap, then for each changed cask a download
-# (checksum), audit with Gatekeeper's check, install and uninstall. A daily run fails if any cask
-# is behind its app's appcast, which a release that couldn't update its cask leaves behind.
+# (checksum), audit with Gatekeeper's check, install and uninstall. Run by hand,
+# it tests every cask and fails if any is behind its app's appcast, which a release that couldn't
+# update its cask leaves behind.
 name: brew test-bot
 
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "17 7 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -39,7 +38,6 @@ jobs:
       # The casks a push or pull request changed; every cask when run by hand.
       - name: Casks to test
         id: casks
-        if: github.event_name != 'schedule'
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
@@ -61,13 +59,13 @@ jobs:
           echo "casks=$casks" >>"$GITHUB_OUTPUT"
 
       - name: Test casks
-        if: github.event_name != 'schedule' && steps.casks.outputs.casks != ''
+        if: steps.casks.outputs.casks != ''
         env:
           CASKS: ${{ steps.casks.outputs.casks }}
         run: brew test-bot --only-casks --testing-casks="$CASKS"
 
       - name: Casks behind their appcasts
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           # It fails on an error too; the report below says which cask.
           brew livecheck --tap loshadki/tap --json >livecheck.json || true

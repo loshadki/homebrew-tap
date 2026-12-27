@@ -55,7 +55,7 @@ architecture here. Beta releases don't change the casks. Everything else in a ca
 description, what `zap` removes) is edited by hand.
 
 Every change is checked on macOS by `brew test-bot`: style, audit (including Gatekeeper), install
-and uninstall. Once a day a check fails if any cask is behind its app's appcast.
+and uninstall.
 
 ## Problems
 
